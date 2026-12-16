@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pong Duel</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #111418;
+      color: #f4f5f7;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    .hud {
+      width: min(560px, 94vw);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .btn {
+      background: #f97316;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .stage {
+      position: relative;
+      width: min(560px, 94vw);
+      aspect-ratio: 16 / 10;
+      background: #181c22;
+      border: 1px solid #2b313c;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(17, 20, 24, 0.86);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 20px;
+    }
+    .overlay.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span>Player: <strong id="pScore" style="color:#10b981;">0</strong> &nbsp;|&nbsp; CPU: <strong id="cScore" style="color:#f97316;">0</strong></span>
+    <button class="btn" id="restartBtn" type="button">Reset Match</button>
+  </div>
+  <div class="stage">
+    <canvas id="canvas" width="560" height="350"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="title">Pong Duel</h2>
+      <p id="msg" style="font-size:13px;color:#94a3b8;max-width:260px;">Move mouse vertically or use W / S / Arrow keys. First to 7 points wins.</p>
+      <button class="btn" id="startBtn" type="button">Start Match</button>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const pScoreEl = document.getElementById('pScore');
+    const cScoreEl = document.getElementById('cScore');
+    const overlay = document.getElementById('overlay');
+    const titleEl = document.getElementById('title');
+    const msgEl = document.getElementById('msg');
+    const startBtn = document.getElementById('startBtn');
+
+    let pY = 135, cY = 135, pScore = 0, cScore = 0, ball, running = false, keys = {};
+    const PW = 12, PH = 76;
+
+    function serve(dir) {
+      ball = { x: canvas.width / 2, y: canvas.height / 2, vx: 4.4 * dir, vy: (Math.random() * 4 - 2), r: 7 };
+    }
+
+    function startMatch() {
+      pScore = 0;
+      cScore = 0;
+      pY = 135;
+      cY = 135;
+      pScoreEl.textContent = '0';
+      cScoreEl.textContent = '0';
+      serve(1);
+      running = true;
+      overlay.classList.add('hidden');
+      requestAnimationFrame(loop);
+    }
+
+    function loop() {
+      if (!running) return;
+      if (keys.ArrowUp || keys.w || keys.W) pY -= 5.8;
+      if (keys.ArrowDown || keys.s || keys.S) pY += 5.8;
+      pY = Math.max(8, Math.min(canvas.height - PH - 8, pY));
+
+      const cpuCenter = cY + PH / 2;
+      if (cpuCenter < ball.y - 10) cY += 3.8;
+      else if (cpuCenter > ball.y + 10) cY -= 3.8;
+      cY = Math.max(8, Math.min(canvas.height - PH - 8, cY));
+
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+
+      if (ball.y - ball.r < 0 || ball.y + ball.r > canvas.height) ball.vy *= -1;
+
+      if (ball.vx < 0 && ball.x - ball.r <= 24 + PW && ball.x >= 16 && ball.y >= pY && ball.y <= pY + PH) {
+        const offset = (ball.y - (pY + PH / 2)) / (PH / 2);
+        ball.vx = Math.min(8.5, Math.abs(ball.vx) * 1.05);
+        ball.vy = offset * 4.8;
+      }
+
+      if (ball.vx > 0 && ball.x + ball.r >= canvas.width - 24 - PW && ball.x <= canvas.width - 16 && ball.y >= cY && ball.y <= cY + PH) {
+        const offset = (ball.y - (cY + PH / 2)) / (PH / 2);
+        ball.vx = -Math.min(8.5, Math.abs(ball.vx) * 1.05);
+        ball.vy = offset * 4.8;
+      }
+
+      if (ball.x < 0) {
+        cScore++;
+        cScoreEl.textContent = cScore;
+        if (cScore >= 7) return finish('CPU Wins', `Final score ${pScore} - ${cScore}`);
+        serve(1);
+      } else if (ball.x > canvas.width) {
+        pScore++;
+        pScoreEl.textContent = pScore;
+        if (pScore >= 7) return finish('You Win!', `Final score ${pScore} - ${cScore}`);
+        serve(-1);
+      }
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function finish(title, msg) {
+      running = false;
+      draw();
+      titleEl.textContent = title;
+      msgEl.textContent = msg;
+      startBtn.textContent = 'Play Again';
+      overlay.classList.remove('hidden');
+    }
+
+    function draw() {
+      ctx.fillStyle = '#181c22';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = '#334155';
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.moveTo(canvas.width / 2, 0);
+      ctx.lineTo(canvas.width / 2, canvas.height);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.roundRect(20, pY, PW, PH, 5);
+      ctx.roundRect(canvas.width - 20 - PW, cY, PW, PH, 5);
+      ctx.fill();
+
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+      pY = Math.max(8, Math.min(canvas.height - PH - 8, y - PH / 2));
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault();
+      keys[e.key] = true;
+    });
+    window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+
+    startBtn.addEventListener('click', startMatch);
+    document.getElementById('restartBtn').addEventListener('click', startMatch);
+    serve(1);
+    draw();
+  </script>
+</body>
+</html>

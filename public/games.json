@@ -1,0 +1,242 @@
+[
+  {
+    "id": "grid-snake",
+    "title": "Grid Snake",
+    "category": "Arcade",
+    "description": "Guide the emerald serpent across the grid, collect energy cubes, and grow without hitting the walls.",
+    "controls": "Arrow keys or WASD to steer",
+    "thumbnail": "/src/assets/images/cover_grid_snake_1797421761683.jpg",
+    "featured": true,
+    "iframe": "<iframe src=\"/games/snake.html\" title=\"Grid Snake\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "dino-runner",
+    "title": "Dino Runner",
+    "category": "Action",
+    "description": "Classic endless desert runner—leap over cacti and duck under flyers as speed climbs.",
+    "controls": "Space / Up to jump, Down to duck",
+    "coverTheme": "dino",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/dino.html\" title=\"Dino Runner\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "slope-ball",
+    "title": "Slope Ball",
+    "category": "Action",
+    "description": "Steer a high-speed ball down a tilted geometric corridor while dodging red barriers.",
+    "controls": "Left / Right arrows or A / D",
+    "coverTheme": "slope",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/slope.html\" title=\"Slope Ball\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "geometry-dash",
+    "title": "Geometry Dash",
+    "category": "Action",
+    "description": "Time crisp jumps over spikes and onto elevated blocks to reach 100% completion.",
+    "controls": "Click, Spacebar, or Up arrow",
+    "coverTheme": "geodash",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/geodash.html\" title=\"Geometry Dash\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "block-stack",
+    "title": "Block Stack",
+    "category": "Puzzle",
+    "description": "Rotate and drop falling tetrominoes to clear full rows and climb through faster levels.",
+    "controls": "Arrows to move/rotate, Space to drop",
+    "coverTheme": "tetris",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/tetris.html\" title=\"Block Stack\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "pac-maze",
+    "title": "Pac-Maze",
+    "category": "Arcade",
+    "description": "Chomp every pellet in the maze, grab power orbs, and outmaneuver patrolling ghosts.",
+    "controls": "Arrow keys or WASD",
+    "coverTheme": "pacman",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/pacman.html\" title=\"Pac-Maze\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "space-invaders",
+    "title": "Space Invaders",
+    "category": "Arcade",
+    "description": "Defend the bottom line against descending alien formations across escalating waves.",
+    "controls": "Left / Right arrows, Space to shoot",
+    "coverTheme": "invaders",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/invaders.html\" title=\"Space Invaders\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "asteroids",
+    "title": "Asteroids",
+    "category": "Arcade",
+    "description": "Rotate your vector ship, fire thrusters, and blast drifting space rocks into smaller shards.",
+    "controls": "Left / Right rotate, Up thrust, Space fire",
+    "coverTheme": "asteroids",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/asteroids.html\" title=\"Asteroids\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "frogger-crossing",
+    "title": "Frogger Crossing",
+    "category": "Arcade",
+    "description": "Hop across multi-lane highway traffic and ride floating river logs to reach the safe bank.",
+    "controls": "Arrow keys or WASD to hop",
+    "coverTheme": "frogger",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/frogger.html\" title=\"Frogger Crossing\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "block-breaker",
+    "title": "Block Breaker",
+    "category": "Arcade",
+    "description": "Deflect the energy ball off your paddle to shatter layered brick walls and build combo streaks.",
+    "controls": "Mouse move or Left / Right arrows",
+    "thumbnail": "/src/assets/images/cover_block_breaker_1797421761913.jpg",
+    "featured": true,
+    "iframe": "<iframe src=\"/games/breakout.html\" title=\"Block Breaker\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "number-slide-2048",
+    "title": "2048 Slide",
+    "category": "Puzzle",
+    "description": "Slide matching numbered tiles together on a 4x4 board until you combine your way to the 2048 tile.",
+    "controls": "Arrow keys, WASD, or swipe buttons",
+    "thumbnail": "/src/assets/images/cover_number_slide_1797421762779.jpg",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/2048.html\" title=\"2048 Slide\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "flappy-hop",
+    "title": "Flappy Hop",
+    "category": "Action",
+    "description": "Time your hops carefully to glide through tight vertical tower gaps and set a new distance record.",
+    "controls": "Spacebar, Up arrow, or Click",
+    "thumbnail": "/src/assets/images/cover_flappy_hop_1797421763137.jpg",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/flappy.html\" title=\"Flappy Hop\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "memory-match",
+    "title": "Memory Match",
+    "category": "Puzzle",
+    "description": "Flip crisp geometric tiles two at a time, memorize their symbols, and clear the entire board in minimal moves.",
+    "controls": "Click or tap cards to flip",
+    "thumbnail": "/src/assets/images/cover_memory_match_1797421763291.jpg",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/memory.html\" title=\"Memory Match\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "pong-duel",
+    "title": "Pong Duel",
+    "category": "Sports",
+    "description": "Fast-paced retro table tennis duel against an agile opponent. First paddle to 7 points wins the match.",
+    "controls": "Mouse move or W / S / Up / Down keys",
+    "thumbnail": "/src/assets/images/cover_pong_duel_1797421763019.jpg",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/pong.html\" title=\"Pong Duel\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "cookie-clicker",
+    "title": "Cookie Clicker",
+    "category": "Idle",
+    "description": "Bake cookies by clicking and unlock automated helpers, farms, and factories that keep producing.",
+    "controls": "Click cookie and buy bakery upgrades",
+    "coverTheme": "clicker",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/clicker.html\" title=\"Cookie Clicker\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "connect-4",
+    "title": "Connect 4",
+    "category": "Strategy",
+    "description": "Drop colored discs into the 7x6 grid and line up four in a row before the CPU blocks you.",
+    "controls": "Click any column to drop a disc",
+    "coverTheme": "connect4",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/connect4.html\" title=\"Connect 4\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "chess",
+    "title": "Chess",
+    "category": "Strategy",
+    "description": "Classic 8x8 chess board with legal move highlights and tactical CPU opponent.",
+    "controls": "Click a piece, then click a highlighted square",
+    "coverTheme": "chess",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/chess.html\" title=\"Chess\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "checkers",
+    "title": "Checkers",
+    "category": "Strategy",
+    "description": "Diagonal jumps, king promotions, and fast matches against the CPU on an 8x8 board.",
+    "controls": "Click red piece then green move marker",
+    "coverTheme": "checkers",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/checkers.html\" title=\"Checkers\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "solitaire",
+    "title": "Solitaire",
+    "category": "Cards",
+    "description": "Classic Klondike card solitaire with stock draw, alternating tableau stacks, and suit foundations.",
+    "controls": "Click cards or empty slots to move",
+    "coverTheme": "solitaire",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/solitaire.html\" title=\"Solitaire\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "sudoku",
+    "title": "Sudoku",
+    "category": "Puzzle",
+    "description": "Fill every 9x9 row, column, and 3x3 box with digits 1 through 9 with instant mistake highlights.",
+    "controls": "Click cell then press 1-9 or tap keypad",
+    "coverTheme": "sudoku",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/sudoku.html\" title=\"Sudoku\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "word-guess",
+    "title": "Word Guess",
+    "category": "Puzzle",
+    "description": "Crack the hidden five-letter word in six tries using green and amber letter clues.",
+    "controls": "Type letters or tap on-screen keyboard",
+    "coverTheme": "wordguess",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/wordguess.html\" title=\"Word Guess\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "hangman",
+    "title": "Hangman",
+    "category": "Puzzle",
+    "description": "Deduce the secret word letter by letter before running out of six attempts.",
+    "controls": "Type A-Z or click letter tiles",
+    "coverTheme": "hangman",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/hangman.html\" title=\"Hangman\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "mine-sweep",
+    "title": "Mine Sweep",
+    "category": "Strategy",
+    "description": "Use numerical clues to uncover every safe square on the tactical grid while flagging hidden mines.",
+    "controls": "Left click to reveal, Right click or Flag mode to mark",
+    "coverTheme": "minesweeper",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/minesweeper.html\" title=\"Mine Sweep\" allowfullscreen loading=\"lazy\"></iframe>"
+  },
+  {
+    "id": "tic-tac-toe",
+    "title": "Tic-Tac-Toe",
+    "category": "Strategy",
+    "description": "Quick head-to-head or solo tactical rounds on a classic 3x3 board with win-streak tracking.",
+    "controls": "Click any open square to place your mark",
+    "coverTheme": "tictactoe",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/tictactoe.html\" title=\"Tic-Tac-Toe\" allowfullscreen loading=\"lazy\"></iframe>"
+  }
+]

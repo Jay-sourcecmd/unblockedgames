@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pac-Maze</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #111418;
+      color: #f4f5f7;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    .hud {
+      width: min(420px, 92vw);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .hud strong { color: #facc15; }
+    .btn {
+      background: #f97316;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .stage {
+      position: relative;
+      width: min(420px, 92vw);
+      aspect-ratio: 1;
+      background: #14181e;
+      border: 1px solid #2b313c;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(17, 20, 24, 0.86);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 20px;
+    }
+    .overlay.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span>Score: <strong id="score">0</strong> &nbsp;|&nbsp; Pellets: <strong id="pellets">0</strong></span>
+    <button class="btn" id="restartBtn" type="button">Restart</button>
+  </div>
+  <div class="stage">
+    <canvas id="canvas" width="420" height="420"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="title">Pac-Maze</h2>
+      <p id="msg" style="font-size:13px;color:#94a3b8;">Arrow keys or WASD to clear every dot. Power orbs scare ghosts briefly.</p>
+      <button class="btn" id="startBtn" type="button">Start Maze</button>
+    </div>
+  </div>
+  <script>
+    const MAP_TEMPLATE = [
+      '###############',
+      '#O.....#.....O#',
+      '#.##.#.#.#.##.#',
+      '#.............#',
+      '#.##.#.###.##.#',
+      '#....#..#..#..#',
+      '####.##.#.##.##',
+      '#.......P.....#',
+      '####.##.#.##.##',
+      '#....#..#..#..#',
+      '#.##.#.###.##.#',
+      '#.............#',
+      '#.##.#.#.#.##.#',
+      '#O.....#.....O#',
+      '###############'
+    ];
+    const SIZE = 15, CELL = 28;
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const pelletsEl = document.getElementById('pellets');
+    const overlay = document.getElementById('overlay');
+
+    let grid, player, dir, nextDir, ghosts, score, frightened = 0, running = false, tickTimer;
+
+    function reset() {
+      grid = MAP_TEMPLATE.map(r => r.split(''));
+      player = { x: 8, y: 7 };
+      grid[7][8] = ' ';
+      dir = { x: 1, y: 0 };
+      nextDir = { x: 1, y: 0 };
+      ghosts = [
+        { x: 1, y: 1, dx: 1, dy: 0, color: '#ef4444' },
+        { x: 13, y: 1, dx: -1, dy: 0, color: '#38bdf8' },
+        { x: 13, y: 13, dx: 0, dy: -1, color: '#f97316' }
+      ];
+      score = 0;
+      frightened = 0;
+      scoreEl.textContent = '0';
+      pelletsEl.textContent = String(countDots());
+      running = true;
+      overlay.classList.add('hidden');
+      clearInterval(tickTimer);
+      tickTimer = setInterval(tick, 175);
+      draw();
+    }
+
+    function countDots() {
+      let n = 0;
+      for (const r of grid) for (const c of r) if (c === '.' || c === 'O') n++;
+      return n;
+    }
+
+    function isOpen(x, y) {
+      return y >= 0 && y < SIZE && x >= 0 && x < SIZE && grid[y][x] !== '#';
+    }
+
+    function end(title, msg) {
+      running = false;
+      clearInterval(tickTimer);
+      document.getElementById('title').textContent = title;
+      document.getElementById('msg').textContent = msg;
+      document.getElementById('startBtn').textContent = 'Play Again';
+      overlay.classList.remove('hidden');
+    }
+
+    function tick() {
+      if (!running) return;
+      if (frightened > 0) frightened--;
+
+      if (isOpen(player.x + nextDir.x, player.y + nextDir.y)) dir = nextDir;
+      if (isOpen(player.x + dir.x, player.y + dir.y)) {
+        player.x += dir.x;
+        player.y += dir.y;
+      }
+
+      const cell = grid[player.y][player.x];
+      if (cell === '.' || cell === 'O') {
+        grid[player.y][player.x] = ' ';
+        score += cell === 'O' ? 50 : 10;
+        if (cell === 'O') frightened = 24;
+        scoreEl.textContent = score;
+        const left = countDots();
+        pelletsEl.textContent = String(left);
+        if (left === 0) { draw(); end('Maze Cleared!', `Final score: ${score}`); return; }
+      }
+
+      for (const g of ghosts) {
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx, dy]) => isOpen(g.x + dx, g.y + dy));
+        const forwardOk = isOpen(g.x + g.dx, g.y + g.dy);
+        if (!forwardOk || Math.random() < 0.3) {
+          const [dx, dy] = dirs[Math.floor(Math.random() * dirs.length)];
+          g.dx = dx; g.dy = dy;
+        }
+        g.x += g.dx; g.y += g.dy;
+        if (g.x === player.x && g.y === player.y) {
+          if (frightened > 0) {
+            score += 100;
+            scoreEl.textContent = score;
+            g.x = 7; g.y = 7;
+          } else {
+            draw();
+            end('Caught!', `Final score: ${score}`);
+            return;
+          }
+        }
+      }
+      draw();
+    }
+
+    function draw() {
+      ctx.fillStyle = '#14181e';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          const ch = grid[r][c];
+          if (ch === '#') {
+            ctx.fillStyle = '#2563eb';
+            ctx.fillRect(c * CELL + 2, r * CELL + 2, CELL - 4, CELL - 4);
+          } else if (ch === '.') {
+            ctx.fillStyle = '#fde68a';
+            ctx.beginPath();
+            ctx.arc(c * CELL + CELL / 2, r * CELL + CELL / 2, 3, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (ch === 'O') {
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.arc(c * CELL + CELL / 2, r * CELL + CELL / 2, 6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(player.x * CELL + CELL / 2, player.y * CELL + CELL / 2, 10, 0.25, Math.PI * 2 - 0.25);
+      ctx.lineTo(player.x * CELL + CELL / 2, player.y * CELL + CELL / 2);
+      ctx.fill();
+
+      for (const g of ghosts) {
+        ctx.fillStyle = frightened > 0 ? '#60a5fa' : g.color;
+        ctx.beginPath();
+        ctx.roundRect(g.x * CELL + 5, g.y * CELL + 5, CELL - 10, CELL - 10, 6);
+        ctx.fill();
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault();
+      if (e.key === 'ArrowUp' || e.key === 'w') nextDir = { x: 0, y: -1 };
+      if (e.key === 'ArrowDown' || e.key === 's') nextDir = { x: 0, y: 1 };
+      if (e.key === 'ArrowLeft' || e.key === 'a') nextDir = { x: -1, y: 0 };
+      if (e.key === 'ArrowRight' || e.key === 'd') nextDir = { x: 1, y: 0 };
+    });
+
+    document.getElementById('startBtn').addEventListener('click', reset);
+    document.getElementById('restartBtn').addEventListener('click', reset);
+    grid = MAP_TEMPLATE.map(r => r.split(''));
+    player = { x: 8, y: 7 };
+    ghosts = [{ x: 1, y: 1, color: '#ef4444' }, { x: 13, y: 1, color: '#38bdf8' }];
+    draw();
+  </script>
+</body>
+</html>

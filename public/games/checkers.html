@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkers</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #111418;
+      color: #f4f5f7;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    .hud {
+      width: min(400px, 92vw);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .btn {
+      background: #f97316;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .board {
+      width: min(400px, 92vw);
+      aspect-ratio: 1;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      border: 2px solid #334155;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .sq {
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+    }
+    .sq.light { background: #cbd5e1; }
+    .sq.dark { background: #1e293b; }
+    .sq.hint::after {
+      content: '';
+      width: 30%;
+      height: 30%;
+      border-radius: 50%;
+      background: #10b981;
+    }
+    .piece {
+      width: 74%;
+      height: 74%;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      border: 2px solid rgba(255,255,255,0.3);
+    }
+    .piece.red { background: #ef4444; color: #fff; }
+    .piece.black { background: #0f172a; color: #facc15; border-color: #64748b; }
+    .sq.selected .piece { box-shadow: 0 0 0 3px #facc15; }
+    .status { margin-top: 10px; font-size: 13px; font-weight: 600; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span>Checkers (You: Red)</span>
+    <button class="btn" id="resetBtn" type="button">New Board</button>
+  </div>
+  <div class="board" id="board"></div>
+  <div class="status" id="status">Your move</div>
+  <script>
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+    let board, selected = null, hints = [], turn = 'r', ended = false;
+
+    function init() {
+      board = Array.from({ length: 8 }, () => Array(8).fill(null));
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if ((r + c) % 2 === 1) {
+            if (r < 3) board[r][c] = { color: 'b', king: false };
+            if (r > 4) board[r][c] = { color: 'r', king: false };
+          }
+        }
+      }
+      selected = null; hints = []; turn = 'r'; ended = false;
+      statusEl.textContent = 'Your move — select a red piece';
+      render();
+    }
+
+    function getMoves(r, c) {
+      const p = board[r][c];
+      if (!p) return [];
+      const dirs = p.king ? [-1, 1] : p.color === 'r' ? [-1] : [1];
+      const moves = [];
+      for (const dr of dirs) {
+        for (const dc of [-1, 1]) {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+            if (!board[nr][nc]) moves.push({ r: nr, c: nc, cap: null });
+            else if (board[nr][nc].color !== p.color) {
+              const jr = nr + dr, jc = nc + dc;
+              if (jr >= 0 && jr < 8 && jc >= 0 && jc < 8 && !board[jr][jc]) {
+                moves.push({ r: jr, c: jc, cap: [nr, nc] });
+              }
+            }
+          }
+        }
+      }
+      return moves;
+    }
+
+    function applyMove(sr, sc, move) {
+      const p = board[sr][sc];
+      board[sr][sc] = null;
+      board[move.r][move.c] = p;
+      if (move.cap) board[move.cap[0]][move.cap[1]] = null;
+      if ((p.color === 'r' && move.r === 0) || (p.color === 'b' && move.r === 7)) p.king = true;
+    }
+
+    function checkEnd() {
+      let rCount = 0, bCount = 0;
+      for (const row of board) for (const cell of row) {
+        if (cell?.color === 'r') rCount++;
+        if (cell?.color === 'b') bCount++;
+      }
+      if (bCount === 0) { ended = true; statusEl.textContent = 'You win!'; return true; }
+      if (rCount === 0) { ended = true; statusEl.textContent = 'CPU wins!'; return true; }
+      return false;
+    }
+
+    function cpuTurn() {
+      if (ended) return;
+      const all = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (board[r][c]?.color === 'b') {
+            getMoves(r, c).forEach(m => all.push({ sr: r, sc: c, m }));
+          }
+        }
+      }
+      if (!all.length) { ended = true; statusEl.textContent = 'You win! (CPU has no moves)'; render(); return; }
+      const caps = all.filter(x => x.m.cap);
+      const pick = (caps.length ? caps : all)[Math.floor(Math.random() * (caps.length ? caps.length : all.length))];
+      applyMove(pick.sr, pick.sc, pick.m);
+      if (!checkEnd()) {
+        turn = 'r';
+        statusEl.textContent = 'Your move';
+      }
+      render();
+    }
+
+    function clickSq(r, c) {
+      if (ended || turn !== 'r') return;
+      const move = hints.find(m => m.r === r && m.c === c);
+      if (selected && move) {
+        applyMove(selected[0], selected[1], move);
+        selected = null; hints = [];
+        if (!checkEnd()) {
+          turn = 'b';
+          statusEl.textContent = 'CPU thinking...';
+          render();
+          setTimeout(cpuTurn, 360);
+        } else render();
+        return;
+      }
+      if (board[r][c]?.color === 'r') {
+        selected = [r, c];
+        hints = getMoves(r, c);
+      } else {
+        selected = null; hints = [];
+      }
+      render();
+    }
+
+    function render() {
+      boardEl.innerHTML = '';
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const sq = document.createElement('button');
+          sq.type = 'button';
+          const isDark = (r + c) % 2 === 1;
+          const isSel = selected && selected[0] === r && selected[1] === c;
+          const isHint = hints.some(m => m.r === r && m.c === c);
+          sq.className = 'sq ' + (isDark ? 'dark' : 'light') + (isSel ? ' selected' : '') + (isHint ? ' hint' : '');
+          const cell = board[r][c];
+          if (cell) {
+            const p = document.createElement('div');
+            p.className = 'piece ' + (cell.color === 'r' ? 'red' : 'black');
+            p.textContent = cell.king ? 'K' : '';
+            sq.appendChild(p);
+          }
+          sq.addEventListener('click', () => clickSq(r, c));
+          boardEl.appendChild(sq);
+        }
+      }
+    }
+
+    document.getElementById('resetBtn').addEventListener('click', init);
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Block Stack</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #111418;
+      color: #f4f5f7;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    .wrap { display: flex; gap: 18px; align-items: flex-start; }
+    .board-box {
+      position: relative;
+      background: #181c22;
+      border: 1px solid #2b313c;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    canvas { display: block; }
+    .side {
+      width: 120px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    .panel {
+      background: #181c22;
+      border: 1px solid #2b313c;
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .label { color: #94a3b8; font-size: 11px; margin-bottom: 4px; }
+    .val { font-size: 18px; font-weight: 700; color: #f97316; }
+    .btn {
+      background: #f97316;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(17, 20, 24, 0.88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 16px;
+    }
+    .overlay.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="board-box">
+      <canvas id="board" width="240" height="440"></canvas>
+      <div class="overlay" id="overlay">
+        <h2 id="title">Block Stack</h2>
+        <p id="msg" style="font-size:12px;color:#94a3b8;">Arrows to move/rotate, Space to drop.</p>
+        <button class="btn" id="startBtn" type="button">Start</button>
+      </div>
+    </div>
+    <div class="side">
+      <div class="panel"><div class="label">Score</div><div class="val" id="score">0</div></div>
+      <div class="panel"><div class="label">Lines</div><div class="val" id="lines" style="color:#38bdf8;">0</div></div>
+      <div class="panel"><div class="label">Level</div><div class="val" id="level" style="color:#10b981;">1</div></div>
+      <button class="btn" id="restartBtn" type="button">Restart</button>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById('board');
+    const ctx = canvas.getContext('2d');
+    const COLS = 10, ROWS = 20, CELL = 22;
+    canvas.width = COLS * CELL;
+    canvas.height = ROWS * CELL;
+
+    const SHAPES = [
+      [[1,1,1,1]],
+      [[1,1],[1,1]],
+      [[0,1,0],[1,1,1]],
+      [[1,0,0],[1,1,1]],
+      [[0,0,1],[1,1,1]],
+      [[1,1,0],[0,1,1]],
+      [[0,1,1],[1,1,0]]
+    ];
+    const COLORS = ['#38bdf8','#f59e0b','#a855f7','#3b82f6','#f97316','#10b981','#ef4444'];
+
+    let grid, piece, score = 0, lines = 0, level = 1, running = false, dropTimer = 0, lastTime = 0;
+    const overlay = document.getElementById('overlay');
+
+    function newPiece() {
+      const idx = Math.floor(Math.random() * SHAPES.length);
+      const shape = SHAPES[idx].map(r => [...r]);
+      return { shape, color: COLORS[idx], x: Math.floor((COLS - shape[0].length) / 2), y: 0 };
+    }
+
+    function collides(p, dx = 0, dy = 0, shape = p.shape) {
+      for (let r = 0; r < shape.length; r++) {
+        for (let c = 0; c < shape[r].length; c++) {
+          if (!shape[r][c]) continue;
+          const nx = p.x + c + dx, ny = p.y + r + dy;
+          if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+          if (ny >= 0 && grid[ny][nx]) return true;
+        }
+      }
+      return false;
+    }
+
+    function merge() {
+      piece.shape.forEach((row, r) => row.forEach((v, c) => {
+        if (v && piece.y + r >= 0) grid[piece.y + r][piece.x + c] = piece.color;
+      }));
+      let cleared = 0;
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (grid[r].every(Boolean)) {
+          grid.splice(r, 1);
+          grid.unshift(Array(COLS).fill(null));
+          cleared++;
+          r++;
+        }
+      }
+      if (cleared) {
+        lines += cleared;
+        score += [0, 100, 300, 500, 800][cleared] * level;
+        level = 1 + Math.floor(lines / 8);
+        document.getElementById('score').textContent = score;
+        document.getElementById('lines').textContent = lines;
+        document.getElementById('level').textContent = level;
+      }
+      piece = newPiece();
+      if (collides(piece)) {
+        running = false;
+        document.getElementById('title').textContent = 'Topped Out';
+        document.getElementById('msg').textContent = `Final score: ${score}`;
+        document.getElementById('startBtn').textContent = 'Play Again';
+        overlay.classList.remove('hidden');
+      }
+    }
+
+    function rotate() {
+      const rot = piece.shape[0].map((_, c) => piece.shape.map(r => r[c]).reverse());
+      if (!collides(piece, 0, 0, rot)) piece.shape = rot;
+    }
+
+    function start() {
+      grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+      score = 0; lines = 0; level = 1;
+      document.getElementById('score').textContent = '0';
+      document.getElementById('lines').textContent = '0';
+      document.getElementById('level').textContent = '1';
+      piece = newPiece();
+      running = true;
+      dropTimer = 0;
+      lastTime = performance.now();
+      overlay.classList.add('hidden');
+      requestAnimationFrame(loop);
+    }
+
+    function loop(now) {
+      if (!running) return;
+      const dt = now - lastTime;
+      lastTime = now;
+      dropTimer += dt;
+      const interval = Math.max(110, 620 - (level - 1) * 55);
+      if (dropTimer > interval) {
+        dropTimer = 0;
+        if (!collides(piece, 0, 1)) piece.y++;
+        else merge();
+      }
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function draw() {
+      ctx.fillStyle = '#181c22';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (grid[r][c]) {
+            ctx.fillStyle = grid[r][c];
+            ctx.fillRect(c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2);
+          }
+        }
+      }
+      if (piece) {
+        ctx.fillStyle = piece.color;
+        piece.shape.forEach((row, r) => row.forEach((v, c) => {
+          if (v) ctx.fillRect((piece.x + c) * CELL + 1, (piece.y + r) * CELL + 1, CELL - 2, CELL - 2);
+        }));
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', ' '].includes(e.key)) e.preventDefault();
+      if (!running) return;
+      if (e.key === 'ArrowLeft' || e.key === 'a') { if (!collides(piece, -1, 0)) piece.x--; }
+      if (e.key === 'ArrowRight' || e.key === 'd') { if (!collides(piece, 1, 0)) piece.x++; }
+      if (e.key === 'ArrowDown' || e.key === 's') { if (!collides(piece, 0, 1)) piece.y++; }
+      if (e.key === 'ArrowUp' || e.key === 'w') rotate();
+      if (e.key === ' ') { while (!collides(piece, 0, 1)) piece.y++; merge(); }
+      draw();
+    });
+
+    document.getElementById('startBtn').addEventListener('click', start);
+    document.getElementById('restartBtn').addEventListener('click', start);
+    grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    draw();
+  </script>
+</body>
+</html>

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geometry Dash</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #111418;
+      color: #f4f5f7;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    .hud {
+      width: min(640px, 94vw);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .hud strong { color: #38bdf8; }
+    .btn {
+      background: #f97316;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .stage {
+      position: relative;
+      width: min(640px, 94vw);
+      aspect-ratio: 16 / 7;
+      background: #0f172a;
+      border: 1px solid #2b313c;
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 16px;
+    }
+    .overlay.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span>Progress: <strong id="score">0%</strong> &nbsp;|&nbsp; Attempts: <strong id="attempts">1</strong></span>
+    <button class="btn" id="restartBtn" type="button">Restart</button>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="canvas" width="640" height="280"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="title">Geometry Dash</h2>
+      <p id="msg" style="font-size:13px;color:#94a3b8;">Click, Spacebar, or Up Arrow to leap over spikes and land on blocks.</p>
+      <button class="btn" id="startBtn" type="button">Start Dash</button>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const FLOOR = 225;
+    let cube, obstacles, scrollX, attempts = 1, running = false;
+    const LEVEL_LEN = 3600;
+
+    function buildObstacles() {
+      return [
+        { type: 'spike', x: 460, y: FLOOR - 28, w: 28, h: 28 },
+        { type: 'spike', x: 740, y: FLOOR - 28, w: 28, h: 28 },
+        { type: 'spike', x: 768, y: FLOOR - 28, w: 28, h: 28 },
+        { type: 'block', x: 1040, y: FLOOR - 36, w: 48, h: 36 },
+        { type: 'spike', x: 1180, y: FLOOR - 28, w: 28, h: 28 },
+        { type: 'block', x: 1450, y: FLOOR - 36, w: 60, h: 36 },
+        { type: 'block', x: 1550, y: FLOOR - 72, w: 60, h: 72 },
+        { type: 'spike', x: 1760, y: FLOOR - 28, w: 28, h: 28 },
+        { type: 'spike', x: 2040, y: FLOOR - 28, w: 28, h: 28 },
+        { type: 'spike', x: 2068, y: FLOOR - 28, w: 28, h: 28 },
+        { type: 'block', x: 2340, y: FLOOR - 40, w: 50, h: 40 },
+        { type: 'spike', x: 2560, y: FLOOR - 28, w: 28, h: 28 },
+        { type: 'block', x: 2820, y: FLOOR - 36, w: 54, h: 36 },
+        { type: 'spike', x: 3060, y: FLOOR - 28, w: 28, h: 28 },
+        { type: 'spike', x: 3088, y: FLOOR - 28, w: 28, h: 28 },
+        { type: 'spike', x: 3320, y: FLOOR - 28, w: 28, h: 28 }
+      ];
+    }
+
+    function start() {
+      cube = { x: 96, y: FLOOR - 30, size: 30, vy: 0, rot: 0, grounded: true };
+      obstacles = buildObstacles();
+      scrollX = 0;
+      running = true;
+      document.getElementById('overlay').classList.add('hidden');
+      requestAnimationFrame(loop);
+    }
+
+    function jump() {
+      if (!running) { start(); return; }
+      if (cube.grounded) {
+        cube.vy = -10.4;
+        cube.grounded = false;
+      }
+    }
+
+    function fail() {
+      running = false;
+      attempts++;
+      document.getElementById('attempts').textContent = String(attempts);
+      document.getElementById('title').textContent = 'Crashed';
+      document.getElementById('msg').textContent = `Reached ${Math.min(100, Math.floor((scrollX / LEVEL_LEN) * 100))}% — try again!`;
+      document.getElementById('startBtn').textContent = 'Retry';
+      document.getElementById('overlay').classList.remove('hidden');
+    }
+
+    function win() {
+      running = false;
+      document.getElementById('score').textContent = '100%';
+      document.getElementById('title').textContent = 'Stage Complete!';
+      document.getElementById('msg').textContent = `Cleared in ${attempts} attempt(s).`;
+      document.getElementById('startBtn').textContent = 'Play Again';
+      document.getElementById('overlay').classList.remove('hidden');
+    }
+
+    function loop() {
+      if (!running) return;
+      scrollX += 5.4;
+      const pct = Math.min(100, Math.floor((scrollX / LEVEL_LEN) * 100));
+      document.getElementById('score').textContent = `${pct}%`;
+
+      if (scrollX >= LEVEL_LEN) { draw(); win(); return; }
+
+      const prevBottom = cube.y + cube.size;
+      cube.vy += 0.58;
+      cube.y += cube.vy;
+      cube.grounded = false;
+
+      if (cube.y + cube.size >= FLOOR) {
+        cube.y = FLOOR - cube.size;
+        cube.vy = 0;
+        cube.grounded = true;
+        cube.rot = Math.round(cube.rot / (Math.PI / 2)) * (Math.PI / 2);
+      } else {
+        cube.rot += 0.08;
+      }
+
+      for (const ob of obstacles) {
+        const ox = ob.x - scrollX;
+        if (ox + ob.w < 0 || ox > canvas.width) continue;
+        if (ob.type === 'spike') {
+          if (cube.x + cube.size - 6 > ox + 5 && cube.x + 6 < ox + ob.w - 5 && cube.y + cube.size - 4 > ob.y + 6) {
+            draw(); fail(); return;
+          }
+        } else {
+          if (cube.x + cube.size > ox && cube.x < ox + ob.w && cube.y + cube.size > ob.y && cube.y < ob.y + ob.h) {
+            if (prevBottom <= ob.y + 10 && cube.vy >= 0) {
+              cube.y = ob.y - cube.size;
+              cube.vy = 0;
+              cube.grounded = true;
+            } else {
+              draw(); fail(); return;
+            }
+          }
+        }
+      }
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function draw() {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, FLOOR, canvas.width, canvas.height - FLOOR);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, FLOOR);
+      ctx.lineTo(canvas.width, FLOOR);
+      ctx.stroke();
+
+      for (const ob of obstacles) {
+        const ox = ob.x - scrollX;
+        if (ox + ob.w < -10 || ox > canvas.width + 10) continue;
+        if (ob.type === 'spike') {
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.moveTo(ox, ob.y + ob.h);
+          ctx.lineTo(ox + ob.w / 2, ob.y);
+          ctx.lineTo(ox + ob.w, ob.y + ob.h);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.fillStyle = '#334155';
+          ctx.strokeStyle = '#64748b';
+          ctx.fillRect(ox, ob.y, ob.w, ob.h);
+          ctx.strokeRect(ox, ob.y, ob.w, ob.h);
+        }
+      }
+
+      ctx.save();
+      ctx.translate(cube.x + cube.size / 2, cube.y + cube.size / 2);
+      ctx.rotate(cube.rot);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-cube.size / 2, -cube.size / 2, cube.size, cube.size);
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.strokeRect(-cube.size / 2, -cube.size / 2, cube.size, cube.size);
+      ctx.restore();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') { e.preventDefault(); jump(); }
+    });
+    document.getElementById('stage').addEventListener('pointerdown', (e) => {
+      if (e.target.id !== 'startBtn') jump();
+    });
+    document.getElementById('startBtn').addEventListener('click', start);
+    document.getElementById('restartBtn').addEventListener('click', start);
+
+    cube = { x: 96, y: FLOOR - 30, size: 30, vy: 0, rot: 0, grounded: true };
+    obstacles = buildObstacles();
+    scrollX = 0;
+    draw();
+  </script>
+</body>
+</html>

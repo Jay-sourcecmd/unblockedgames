@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Space Invaders</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #111418;
+      color: #f4f5f7;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    .hud {
+      width: min(520px, 94vw);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .hud strong { color: #38bdf8; }
+    .btn {
+      background: #f97316;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .stage {
+      position: relative;
+      width: min(520px, 94vw);
+      aspect-ratio: 4 / 3;
+      background: #14181e;
+      border: 1px solid #2b313c;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(17, 20, 24, 0.86);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 20px;
+    }
+    .overlay.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span>Score: <strong id="score">0</strong> &nbsp;|&nbsp; Wave: <strong id="wave">1</strong></span>
+    <button class="btn" id="restartBtn" type="button">Restart</button>
+  </div>
+  <div class="stage">
+    <canvas id="canvas" width="520" height="390"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="title">Space Invaders</h2>
+      <p id="msg" style="font-size:13px;color:#94a3b8;">Left/Right arrows to move, Spacebar to fire lasers.</p>
+      <button class="btn" id="startBtn" type="button">Start Defense</button>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const waveEl = document.getElementById('wave');
+    const overlay = document.getElementById('overlay');
+
+    let ship, bullets, alienBullets, aliens, dir, score, wave, running = false, keys = {}, cooldown = 0;
+
+    function spawnWave() {
+      aliens = [];
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 9; c++) {
+          aliens.push({ x: 48 + c * 46, y: 40 + r * 34, w: 28, h: 20, alive: true, row: r });
+        }
+      }
+      dir = 1;
+    }
+
+    function start() {
+      ship = { x: canvas.width / 2 - 20, y: canvas.height - 34, w: 40, h: 14 };
+      bullets = [];
+      alienBullets = [];
+      score = 0;
+      wave = 1;
+      scoreEl.textContent = '0';
+      waveEl.textContent = '1';
+      spawnWave();
+      running = true;
+      overlay.classList.add('hidden');
+      requestAnimationFrame(loop);
+    }
+
+    function end(msg) {
+      running = false;
+      document.getElementById('title').textContent = 'Sector Lost';
+      document.getElementById('msg').textContent = msg;
+      document.getElementById('startBtn').textContent = 'Play Again';
+      overlay.classList.remove('hidden');
+    }
+
+    function loop() {
+      if (!running) return;
+      if (keys.ArrowLeft || keys.a) ship.x -= 5;
+      if (keys.ArrowRight || keys.d) ship.x += 5;
+      ship.x = Math.max(10, Math.min(canvas.width - ship.w - 10, ship.x));
+
+      if (cooldown > 0) cooldown--;
+      if ((keys[' '] || keys.ArrowUp) && cooldown === 0) {
+        bullets.push({ x: ship.x + ship.w / 2 - 2, y: ship.y - 8, w: 4, h: 10 });
+        cooldown = 14;
+      }
+
+      bullets.forEach(b => b.y -= 7);
+      bullets = bullets.filter(b => b.y > -12);
+
+      let hitEdge = false;
+      const speed = 0.8 + wave * 0.25;
+      for (const a of aliens) {
+        if (!a.alive) continue;
+        a.x += dir * speed;
+        if (a.x < 12 || a.x + a.w > canvas.width - 12) hitEdge = true;
+      }
+      if (hitEdge) {
+        dir *= -1;
+        for (const a of aliens) {
+          a.y += 14;
+          if (a.alive && a.y + a.h >= ship.y) {
+            draw();
+            end(`Invaders landed on wave ${wave}. Score: ${score}`);
+            return;
+          }
+        }
+      }
+
+      const aliveAliens = aliens.filter(a => a.alive);
+      if (aliveAliens.length && Math.random() < 0.022 + wave * 0.005) {
+        const shooter = aliveAliens[Math.floor(Math.random() * aliveAliens.length)];
+        alienBullets.push({ x: shooter.x + shooter.w / 2 - 2, y: shooter.y + shooter.h, w: 4, h: 9 });
+      }
+
+      for (const ab of alienBullets) {
+        ab.y += 4.2;
+        if (ab.x < ship.x + ship.w && ab.x + ab.w > ship.x && ab.y < ship.y + ship.h && ab.y + ab.h > ship.y) {
+          draw();
+          end(`Ship hit on wave ${wave}. Final score: ${score}`);
+          return;
+        }
+      }
+      alienBullets = alienBullets.filter(b => b.y < canvas.height + 12);
+
+      for (const b of bullets) {
+        for (const a of aliens) {
+          if (!a.alive) continue;
+          if (b.x < a.x + a.w && b.x + b.w > a.x && b.y < a.y + a.h && b.y + b.h > a.y) {
+            a.alive = false;
+            b.y = -999;
+            score += (4 - a.row) * 10;
+            scoreEl.textContent = score;
+            break;
+          }
+        }
+      }
+
+      if (aliens.every(a => !a.alive)) {
+        wave++;
+        waveEl.textContent = wave;
+        spawnWave();
+      }
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function draw() {
+      ctx.fillStyle = '#14181e';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const colors = ['#f97316', '#f59e0b', '#38bdf8', '#10b981'];
+      for (const a of aliens) {
+        if (!a.alive) continue;
+        ctx.fillStyle = colors[a.row % colors.length];
+        ctx.beginPath();
+        ctx.roundRect(a.x, a.y, a.w, a.h, 4);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.roundRect(ship.x, ship.y, ship.w, ship.h, 4);
+      ctx.fill();
+      ctx.fillRect(ship.x + ship.w / 2 - 4, ship.y - 6, 8, 6);
+
+      ctx.fillStyle = '#38bdf8';
+      bullets.forEach(b => ctx.fillRect(b.x, b.y, b.w, b.h));
+
+      ctx.fillStyle = '#ef4444';
+      alienBullets.forEach(b => ctx.fillRect(b.x, b.y, b.w, b.h));
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', ' '].includes(e.key)) e.preventDefault();
+      keys[e.key] = true;
+    });
+    window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+    document.getElementById('startBtn').addEventListener('click', start);
+    document.getElementById('restartBtn').addEventListener('click', start);
+
+    ship = { x: canvas.width / 2 - 20, y: canvas.height - 34, w: 40, h: 14 };
+    bullets = []; alienBullets = [];
+    spawnWave();
+    draw();
+  </script>
+</body>
+</html>

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flappy Hop</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #111418;
+      color: #f4f5f7;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    .hud {
+      width: min(420px, 92vw);
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .hud strong { color: #f97316; }
+    .stage {
+      position: relative;
+      width: min(420px, 92vw);
+      aspect-ratio: 3 / 4;
+      max-height: 76vh;
+      background: #17202a;
+      border: 1px solid #2b3440;
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(17, 20, 24, 0.8);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 20px;
+    }
+    .overlay.hidden { display: none; }
+    .btn {
+      background: #f97316;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span>Score: <strong id="score">0</strong></span>
+    <span>Best: <strong id="best">0</strong></span>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="canvas" width="360" height="480"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="title">Flappy Hop</h2>
+      <p id="msg" style="font-size:13px;color:#cbd5e1;max-width:240px;">Press Space, Up Arrow, or click anywhere to flap between the towers.</p>
+      <button class="btn" id="startBtn" type="button">Start Hop</button>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const stage = document.getElementById('stage');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const overlay = document.getElementById('overlay');
+    const titleEl = document.getElementById('title');
+    const msgEl = document.getElementById('msg');
+    const startBtn = document.getElementById('startBtn');
+
+    let bird, pipes, frame, score, best = 0, running = false;
+    try { best = Number(localStorage.getItem('recess_flappy_best') || 0); } catch {}
+    bestEl.textContent = best;
+
+    function reset() {
+      bird = { x: 86, y: 210, vy: 0, r: 13 };
+      pipes = [];
+      frame = 0;
+      score = 0;
+      scoreEl.textContent = '0';
+      running = true;
+      overlay.classList.add('hidden');
+      requestAnimationFrame(loop);
+    }
+
+    function flap() {
+      if (!running) {
+        reset();
+        return;
+      }
+      bird.vy = -6.6;
+    }
+
+    function gameOver() {
+      running = false;
+      titleEl.textContent = 'Crashed';
+      msgEl.textContent = `Score: ${score}. Click or press Space to fly again.`;
+      startBtn.textContent = 'Play Again';
+      overlay.classList.remove('hidden');
+    }
+
+    function loop() {
+      if (!running) return;
+      frame++;
+      bird.vy += 0.34;
+      bird.y += bird.vy;
+
+      if (frame % 95 === 0) {
+        const gap = 130;
+        const top = 55 + Math.random() * (canvas.height - gap - 130);
+        pipes.push({ x: canvas.width, top, bottom: top + gap, w: 50, scored: false });
+      }
+
+      for (const p of pipes) {
+        p.x -= 2.4;
+        if (!p.scored && p.x + p.w < bird.x) {
+          p.scored = true;
+          score++;
+          scoreEl.textContent = score;
+          if (score > best) {
+            best = score;
+            bestEl.textContent = best;
+            try { localStorage.setItem('recess_flappy_best', String(best)); } catch {}
+          }
+        }
+        if (bird.x + bird.r > p.x && bird.x - bird.r < p.x + p.w) {
+          if (bird.y - bird.r < p.top || bird.y + bird.r > p.bottom) {
+            draw();
+            gameOver();
+            return;
+          }
+        }
+      }
+
+      pipes = pipes.filter(p => p.x + p.w > -10);
+      if (bird.y + bird.r > canvas.height || bird.y - bird.r < 0) {
+        draw();
+        gameOver();
+        return;
+      }
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function draw() {
+      ctx.fillStyle = '#17202a';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (const p of pipes) {
+        ctx.fillStyle = '#0d9488';
+        ctx.fillRect(p.x, 0, p.w, p.top);
+        ctx.fillRect(p.x, p.bottom, p.w, canvas.height - p.bottom);
+        ctx.fillStyle = '#14b8a6';
+        ctx.fillRect(p.x - 3, p.top - 14, p.w + 6, 14);
+        ctx.fillRect(p.x - 3, p.bottom, p.w + 6, 14);
+      }
+
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(bird.x, bird.y, bird.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(bird.x + 5, bird.y - 3, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#111418';
+      ctx.beginPath();
+      ctx.arc(bird.x + 6, bird.y - 3, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.target === startBtn) return;
+      flap();
+    });
+    startBtn.addEventListener('click', reset);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') {
+        e.preventDefault();
+        flap();
+      }
+    });
+
+    bird = { x: 86, y: 210, vy: 0, r: 13 };
+    pipes = [{ x: 240, top: 130, bottom: 260, w: 50 }];
+    draw();
+  </script>
+</body>
+</html>

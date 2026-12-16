@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hangman</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #111418;
+      color: #f4f5f7;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow: hidden;
+      user-select: none;
+    }
+    .hud {
+      width: min(440px, 94vw);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .btn {
+      background: #f97316;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .word {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 8px;
+      margin: 14px 0;
+      color: #f8fafc;
+      text-align: center;
+    }
+    .status { font-size: 13px; color: #94a3b8; margin-bottom: 14px; min-height: 18px; font-weight: 600; }
+    .keys {
+      width: min(440px, 94vw);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+    }
+    .key {
+      width: 34px;
+      height: 36px;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      background: #1e242d;
+      color: #f8fafc;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .key:disabled { opacity: 0.35; cursor: default; }
+    .key.good { background: #064e3b; border-color: #10b981; color: #6ee7b7; opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span>Mistakes: <strong id="mistakes" style="color:#f97316;">0 / 6</strong></span>
+    <button class="btn" id="newBtn" type="button">New Word</button>
+  </div>
+  <svg width="140" height="120" viewBox="0 0 140 120" stroke="#cbd5e1" stroke-width="3" fill="none">
+    <line x1="20" y1="110" x2="100" y2="110" />
+    <line x1="40" y1="110" x2="40" y2="14" />
+    <line x1="40" y1="14" x2="95" y2="14" />
+    <line x1="95" y1="14" x2="95" y2="28" />
+    <circle id="p0" cx="95" cy="38" r="10" style="display:none;" />
+    <line id="p1" x1="95" y1="48" x2="95" y2="78" style="display:none;" />
+    <line id="p2" x1="95" y1="56" x2="77" y2="68" style="display:none;" />
+    <line id="p3" x1="95" y1="56" x2="113" y2="68" style="display:none;" />
+    <line id="p4" x1="95" y1="78" x2="80" y2="98" style="display:none;" />
+    <line id="p5" x1="95" y1="78" x2="110" y2="98" style="display:none;" />
+  </svg>
+  <div class="word" id="word"></div>
+  <div class="status" id="status">Guess the hidden word</div>
+  <div class="keys" id="keys"></div>
+  <script>
+    const WORDS = ['ARCADE','PUZZLE','GALAXY','ROCKET','PLANET','PYTHON','MATRIX','SPRING','CASTLE','KNIGHT','DRAGON','ISLAND','BREEZE','SHADOW','GUITAR','BRIDGE'];
+    let target, guessed, mistakes, ended;
+
+    function init() {
+      target = WORDS[Math.floor(Math.random() * WORDS.length)];
+      guessed = new Set();
+      mistakes = 0;
+      ended = false;
+      document.getElementById('status').textContent = 'Guess the hidden word';
+      document.getElementById('status').style.color = '#94a3b8';
+      render();
+    }
+
+    function pick(ch) {
+      if (ended || guessed.has(ch)) return;
+      guessed.add(ch);
+      if (!target.includes(ch)) mistakes++;
+      const won = target.split('').every(l => guessed.has(l));
+      if (won) {
+        ended = true;
+        document.getElementById('status').textContent = 'You solved it!';
+        document.getElementById('status').style.color = '#10b981';
+      } else if (mistakes >= 6) {
+        ended = true;
+        document.getElementById('status').textContent = `Out of tries — word was ${target}`;
+        document.getElementById('status').style.color = '#f87171';
+      }
+      render();
+    }
+
+    function render() {
+      document.getElementById('mistakes').textContent = `${mistakes} / 6`;
+      for (let i = 0; i < 6; i++) {
+        document.getElementById(`p${i}`).style.display = i < mistakes ? 'block' : 'none';
+      }
+      document.getElementById('word').textContent = target.split('').map(c => (guessed.has(c) || ended ? c : '_')).join(' ');
+      const keysEl = document.getElementById('keys');
+      keysEl.innerHTML = '';
+      for (let code = 65; code <= 90; code++) {
+        const ch = String.fromCharCode(code);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = ch;
+        btn.className = 'key' + (guessed.has(ch) && target.includes(ch) ? ' good' : '');
+        btn.disabled = ended || guessed.has(ch);
+        btn.addEventListener('click', () => pick(ch));
+        keysEl.appendChild(btn);
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      const ch = e.key.toUpperCase();
+      if (/^[A-Z]$/.test(ch)) pick(ch);
+    });
+    document.getElementById('newBtn').addEventListener('click', init);
+    init();
+  </script>
+</body>
+</html>

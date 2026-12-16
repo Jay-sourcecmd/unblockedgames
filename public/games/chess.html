@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #111418;
+      color: #f4f5f7;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    .hud {
+      width: min(400px, 92vw);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .btn {
+      background: #f97316;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .board {
+      width: min(400px, 92vw);
+      aspect-ratio: 1;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      border: 2px solid #334155;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .sq {
+      border: none;
+      font-size: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+    }
+    .sq.light { background: #e2e8f0; color: #0f172a; }
+    .sq.dark { background: #475569; color: #0f172a; }
+    .sq.selected { background: #fde047 !important; }
+    .sq.hint::after {
+      content: '';
+      position: absolute;
+      width: 28%;
+      height: 28%;
+      border-radius: 50%;
+      background: rgba(249, 115, 22, 0.78);
+    }
+    .sq.white-piece { color: #ffffff; text-shadow: 0 1px 2px rgba(0,0,0,0.85); }
+    .sq.black-piece { color: #0f172a; text-shadow: 0 1px 0 rgba(255,255,255,0.25); }
+    .status { margin-top: 10px; font-size: 13px; font-weight: 600; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span>Chess (You: White)</span>
+    <button class="btn" id="resetBtn" type="button">New Match</button>
+  </div>
+  <div class="board" id="board"></div>
+  <div class="status" id="status">Your move (White)</div>
+  <script>
+    const GLYPHS = {
+      wK:'♔', wQ:'♕', wR:'♖', wB:'♗', wN:'♘', wP:'♙',
+      bK:'♚', bQ:'♛', bR:'♜', bB:'♝', bN:'♞', bP:'♟'
+    };
+    const VALUES = { P:1, N:3, B:3, R:5, Q:9, K:100 };
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+    let board, selected = null, hints = [], turn = 'w', ended = false;
+
+    function init() {
+      const back = ['R','N','B','Q','K','B','N','R'];
+      board = Array.from({ length: 8 }, () => Array(8).fill(null));
+      for (let c = 0; c < 8; c++) {
+        board[0][c] = 'b' + back[c];
+        board[1][c] = 'bP';
+        board[6][c] = 'wP';
+        board[7][c] = 'w' + back[c];
+      }
+      selected = null; hints = []; turn = 'w'; ended = false;
+      statusEl.textContent = 'Your move (White)';
+      render();
+    }
+
+    function pseudoMoves(r, c) {
+      const piece = board[r][c];
+      if (!piece) return [];
+      const color = piece[0], type = piece[1], out = [];
+      const inside = (rr, cc) => rr >= 0 && rr < 8 && cc >= 0 && cc < 8;
+      const slide = (dirs) => {
+        for (const [dr, dc] of dirs) {
+          let rr = r + dr, cc = c + dc;
+          while (inside(rr, cc)) {
+            if (!board[rr][cc]) out.push([rr, cc]);
+            else { if (board[rr][cc][0] !== color) out.push([rr, cc]); break; }
+            rr += dr; cc += dc;
+          }
+        }
+      };
+
+      if (type === 'P') {
+        const dir = color === 'w' ? -1 : 1;
+        if (inside(r + dir, c) && !board[r + dir][c]) {
+          out.push([r + dir, c]);
+          const startRow = color === 'w' ? 6 : 1;
+          if (r === startRow && !board[r + 2 * dir][c]) out.push([r + 2 * dir, c]);
+        }
+        for (const dc of [-1, 1]) {
+          if (inside(r + dir, c + dc) && board[r + dir][c + dc] && board[r + dir][c + dc][0] !== color) {
+            out.push([r + dir, c + dc]);
+          }
+        }
+      } else if (type === 'N') {
+        for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+          const rr = r + dr, cc = c + dc;
+          if (inside(rr, cc) && (!board[rr][cc] || board[rr][cc][0] !== color)) out.push([rr, cc]);
+        }
+      } else if (type === 'B') slide([[-1,-1],[-1,1],[1,-1],[1,1]]);
+      else if (type === 'R') slide([[-1,0],[1,0],[0,-1],[0,1]]);
+      else if (type === 'Q') slide([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]);
+      else if (type === 'K') {
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          const rr = r + dr, cc = c + dc;
+          if (inside(rr, cc) && (!board[rr][cc] || board[rr][cc][0] !== color)) out.push([rr, cc]);
+        }
+      }
+      return out;
+    }
+
+    function movePiece(sr, sc, tr, tc) {
+      const captured = board[tr][tc];
+      let p = board[sr][sc];
+      board[sr][sc] = null;
+      if (p === 'wP' && tr === 0) p = 'wQ';
+      if (p === 'bP' && tr === 7) p = 'bQ';
+      board[tr][tc] = p;
+      if (captured === 'bK') { ended = true; statusEl.textContent = 'Checkmate! You win!'; }
+      if (captured === 'wK') { ended = true; statusEl.textContent = 'King captured — CPU wins!'; }
+    }
+
+    function cpuMove() {
+      if (ended) return;
+      const all = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (board[r][c]?.[0] === 'b') {
+            for (const [tr, tc] of pseudoMoves(r, c)) {
+              const cap = board[tr][tc];
+              const score = cap ? VALUES[cap[1]] * 10 : Math.random();
+              all.push({ r, c, tr, tc, score });
+            }
+          }
+        }
+      }
+      if (!all.length) { ended = true; statusEl.textContent = 'You win!'; render(); return; }
+      all.sort((a, b) => b.score - a.score);
+      const top = all.filter(m => m.score >= all[0].score - 0.5);
+      const pick = top[Math.floor(Math.random() * top.length)];
+      movePiece(pick.r, pick.c, pick.tr, pick.tc);
+      if (!ended) { turn = 'w'; statusEl.textContent = 'Your move (White)'; }
+      render();
+    }
+
+    function clickSq(r, c) {
+      if (ended || turn !== 'w') return;
+      const isHint = hints.some(([hr, hc]) => hr === r && hc === c);
+      if (selected && isHint) {
+        movePiece(selected[0], selected[1], r, c);
+        selected = null; hints = [];
+        if (!ended) {
+          turn = 'b';
+          statusEl.textContent = 'CPU thinking...';
+          render();
+          setTimeout(cpuMove, 350);
+        } else render();
+        return;
+      }
+      if (board[r][c]?.[0] === 'w') {
+        selected = [r, c];
+        hints = pseudoMoves(r, c);
+      } else {
+        selected = null; hints = [];
+      }
+      render();
+    }
+
+    function render() {
+      boardEl.innerHTML = '';
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const sq = document.createElement('button');
+          sq.type = 'button';
+          const p = board[r][c];
+          const isLight = (r + c) % 2 === 0;
+          const isSel = selected && selected[0] === r && selected[1] === c;
+          const isHint = hints.some(([hr, hc]) => hr === r && hc === c);
+          sq.className = 'sq ' + (isLight ? 'light' : 'dark') +
+            (isSel ? ' selected' : '') +
+            (isHint ? ' hint' : '') +
+            (p ? (p[0] === 'w' ? ' white-piece' : ' black-piece') : '');
+          sq.textContent = p ? GLYPHS[p] : '';
+          sq.addEventListener('click', () => clickSq(r, c));
+          boardEl.appendChild(sq);
+        }
+      }
+    }
+
+    document.getElementById('resetBtn').addEventListener('click', init);
+    init();
+  </script>
+</body>
+</html>

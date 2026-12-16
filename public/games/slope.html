@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Slope Ball</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #111418;
+      color: #f4f5f7;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    .hud {
+      width: min(560px, 94vw);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .hud strong { color: #10b981; }
+    .btn {
+      background: #f97316;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .stage {
+      position: relative;
+      width: min(560px, 94vw);
+      aspect-ratio: 16 / 10;
+      background: #14181e;
+      border: 1px solid #2b313c;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(17, 20, 24, 0.86);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 20px;
+    }
+    .overlay.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span>Distance: <strong id="score">0</strong> &nbsp;|&nbsp; Best: <strong id="best">0</strong></span>
+    <button class="btn" id="restartBtn" type="button">Restart</button>
+  </div>
+  <div class="stage">
+    <canvas id="canvas" width="560" height="350"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="title">Slope Ball</h2>
+      <p id="msg" style="font-size:13px;color:#94a3b8;">Left / Right arrows or A / D to steer down the sloped track without hitting red blocks or falling off.</p>
+      <button class="btn" id="startBtn" type="button">Start Roll</button>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const overlay = document.getElementById('overlay');
+
+    let ballX, vx, obstacles, dist, speed, best = 0, running = false, keys = {}, frame = 0;
+    try { best = Number(localStorage.getItem('recess_slope_best') || 0); } catch {}
+    bestEl.textContent = best;
+
+    function start() {
+      ballX = 0;
+      vx = 0;
+      obstacles = [];
+      dist = 0;
+      speed = 0.022;
+      frame = 0;
+      running = true;
+      scoreEl.textContent = '0';
+      overlay.classList.add('hidden');
+      requestAnimationFrame(loop);
+    }
+
+    function end(reason) {
+      running = false;
+      document.getElementById('title').textContent = 'Off Track';
+      document.getElementById('msg').textContent = `${reason} Distance: ${Math.floor(dist)}`;
+      document.getElementById('startBtn').textContent = 'Play Again';
+      overlay.classList.remove('hidden');
+    }
+
+    function loop() {
+      if (!running) return;
+      frame++;
+      dist += 0.3;
+      speed = Math.min(0.055, 0.022 + dist * 0.00004);
+      const dInt = Math.floor(dist);
+      scoreEl.textContent = dInt;
+      if (dInt > best) {
+        best = dInt;
+        bestEl.textContent = best;
+        try { localStorage.setItem('recess_slope_best', String(best)); } catch {}
+      }
+
+      if (keys.ArrowLeft || keys.a || keys.A) vx -= 0.0045;
+      if (keys.ArrowRight || keys.d || keys.D) vx += 0.0045;
+      vx *= 0.88;
+      ballX += vx;
+
+      if (Math.abs(ballX) > 1.05) {
+        draw();
+        end('Fell off the slope!');
+        return;
+      }
+
+      if (frame % 26 === 0) {
+        obstacles.push({ laneX: (Math.random() * 1.6) - 0.8, z: 1.0, w: 0.28 });
+      }
+
+      for (const ob of obstacles) {
+        ob.z -= speed;
+        if (ob.z <= 0.12 && ob.z >= 0.02) {
+          if (Math.abs(ballX - ob.laneX) < ob.w * 0.6) {
+            draw();
+            end('Hit a barrier!');
+            return;
+          }
+        }
+      }
+      obstacles = obstacles.filter(o => o.z > 0.01);
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function project(laneX, z) {
+      const horizonY = 72;
+      const bottomY = canvas.height;
+      const scale = 1 - z;
+      const y = horizonY + (bottomY - horizonY) * (scale * scale);
+      const halfWidth = 34 + 230 * (scale * scale);
+      const x = canvas.width / 2 + laneX * halfWidth;
+      return { x, y, halfWidth, scale };
+    }
+
+    function draw() {
+      ctx.fillStyle = '#14181e';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const topL = project(-1, 1), topR = project(1, 1);
+      const botL = project(-1, 0), botR = project(1, 0);
+
+      ctx.fillStyle = '#1e2631';
+      ctx.beginPath();
+      ctx.moveTo(topL.x, topL.y);
+      ctx.lineTo(topR.x, topR.y);
+      ctx.lineTo(botR.x, botR.y);
+      ctx.lineTo(botL.x, botL.y);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(topL.x, topL.y); ctx.lineTo(botL.x, botL.y);
+      ctx.moveTo(topR.x, topR.y); ctx.lineTo(botR.x, botR.y);
+      ctx.stroke();
+
+      for (let i = 1; i <= 6; i++) {
+        const z = ((i / 6) - ((frame * 0.015) % (1 / 6)) + 1) % 1;
+        const pL = project(-1, z), pR = project(1, z);
+        ctx.strokeStyle = '#2b3646';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pL.x, pL.y); ctx.lineTo(pR.x, pR.y);
+        ctx.stroke();
+      }
+
+      const sorted = [...obstacles].sort((a, b) => b.z - a.z);
+      for (const ob of sorted) {
+        const p = project(ob.laneX, ob.z);
+        const bw = ob.w * p.halfWidth;
+        const bh = 28 * (1 - ob.z * 0.75);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.roundRect(p.x - bw / 2, p.y - bh, bw, bh, 4);
+        ctx.fill();
+      }
+
+      const bp = project(ballX, 0.07);
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(bp.x, bp.y - 12, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ecfdf5';
+      ctx.beginPath();
+      ctx.arc(bp.x - 4, bp.y - 16, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
+      keys[e.key] = true;
+    });
+    window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+    document.getElementById('startBtn').addEventListener('click', start);
+    document.getElementById('restartBtn').addEventListener('click', start);
+
+    ballX = 0; obstacles = [{ laneX: 0.4, z: 0.55, w: 0.28 }];
+    draw();
+  </script>
+</body>
+</html>

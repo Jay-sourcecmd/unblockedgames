@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Frogger Crossing</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #111418;
+      color: #f4f5f7;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    .hud {
+      width: min(440px, 92vw);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .hud strong { color: #10b981; }
+    .btn {
+      background: #f97316;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .stage {
+      position: relative;
+      width: min(440px, 92vw);
+      aspect-ratio: 11 / 10;
+      background: #14181e;
+      border: 1px solid #2b313c;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(17, 20, 24, 0.86);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 20px;
+    }
+    .overlay.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span>Crossings: <strong id="score">0</strong></span>
+    <button class="btn" id="restartBtn" type="button">Restart</button>
+  </div>
+  <div class="stage">
+    <canvas id="canvas" width="440" height="400"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="title">Frogger Crossing</h2>
+      <p id="msg" style="font-size:13px;color:#94a3b8;">Arrow keys or WASD to hop across traffic and floating logs to the top.</p>
+      <button class="btn" id="startBtn" type="button">Start Hopping</button>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const COLS = 11, ROWS = 10, CW = 40, CH = 40;
+    const scoreEl = document.getElementById('score');
+    const overlay = document.getElementById('overlay');
+
+    let frog, lanes, score = 0, running = false;
+
+    function buildLanes() {
+      lanes = [
+        { row: 1, type: 'water', speed: 1.5, items: [40, 220], w: 110 },
+        { row: 2, type: 'water', speed: -1.9, items: [10, 210], w: 100 },
+        { row: 3, type: 'water', speed: 1.3, items: [60, 260], w: 120 },
+        { row: 5, type: 'road', speed: -2.2, items: [30, 210, 360], w: 60 },
+        { row: 6, type: 'road', speed: 2.6, items: [10, 200], w: 72 },
+        { row: 7, type: 'road', speed: -1.8, items: [60, 250], w: 56 },
+        { row: 8, type: 'road', speed: 2.0, items: [20, 190, 340], w: 54 }
+      ];
+    }
+
+    function resetFrog() { frog = { x: 5 * CW + 8, y: 9 * CH + 8, w: 24, h: 24 }; }
+
+    function start() {
+      score = 0;
+      scoreEl.textContent = '0';
+      buildLanes();
+      resetFrog();
+      running = true;
+      overlay.classList.add('hidden');
+      requestAnimationFrame(loop);
+    }
+
+    function gameOver(msg) {
+      running = false;
+      document.getElementById('title').textContent = 'Splash / Splatted!';
+      document.getElementById('msg').textContent = msg;
+      document.getElementById('startBtn').textContent = 'Play Again';
+      overlay.classList.remove('hidden');
+    }
+
+    function loop() {
+      if (!running) return;
+      const frogRow = Math.floor((frog.y + frog.h / 2) / CH);
+
+      for (const lane of lanes) {
+        for (let i = 0; i < lane.items.length; i++) {
+          lane.items[i] += lane.speed;
+          if (lane.speed > 0 && lane.items[i] > canvas.width) lane.items[i] = -lane.w;
+          if (lane.speed < 0 && lane.items[i] + lane.w < 0) lane.items[i] = canvas.width;
+        }
+      }
+
+      if (frogRow >= 1 && frogRow <= 3) {
+        const lane = lanes.find(l => l.row === frogRow);
+        const onLog = lane.items.some(lx => frog.x + frog.w > lx && frog.x < lx + lane.w);
+        if (!onLog) { draw(); gameOver(`Crossings completed: ${score}`); return; }
+        frog.x += lane.speed;
+      } else if (frogRow >= 5 && frogRow <= 8) {
+        const lane = lanes.find(l => l.row === frogRow);
+        const hitCar = lane.items.some(cx => frog.x + frog.w > cx && frog.x < cx + lane.w);
+        if (hitCar) { draw(); gameOver(`Crossings completed: ${score}`); return; }
+      }
+
+      if (frog.x < -10 || frog.x + frog.w > canvas.width + 10) {
+        draw();
+        gameOver(`Drifted off screen! Crossings: ${score}`);
+        return;
+      }
+
+      if (frogRow === 0) {
+        score++;
+        scoreEl.textContent = String(score);
+        lanes.forEach(l => l.speed *= 1.07);
+        resetFrog();
+      }
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function draw() {
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(0, 0, canvas.width, CH);
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillRect(0, CH, canvas.width, CH * 3);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(0, CH * 4, canvas.width, CH);
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(0, CH * 5, canvas.width, CH * 4);
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(0, CH * 9, canvas.width, CH);
+
+      for (const lane of lanes) {
+        ctx.fillStyle = lane.type === 'water' ? '#92400e' : '#f97316';
+        for (const x of lane.items) {
+          ctx.beginPath();
+          ctx.roundRect(x, lane.row * CH + 6, lane.w, CH - 12, 5);
+          ctx.fill();
+        }
+      }
+
+      ctx.fillStyle = '#34d399';
+      ctx.beginPath();
+      ctx.roundRect(frog.x, frog.y, frog.w, frog.h, 6);
+      ctx.fill();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault();
+      if (!running) return;
+      if (e.key === 'ArrowUp' || e.key === 'w') frog.y = Math.max(8, frog.y - CH);
+      if (e.key === 'ArrowDown' || e.key === 's') frog.y = Math.min(9 * CH + 8, frog.y + CH);
+      if (e.key === 'ArrowLeft' || e.key === 'a') frog.x = Math.max(8, frog.x - CW);
+      if (e.key === 'ArrowRight' || e.key === 'd') frog.x = Math.min(10 * CW + 8, frog.x + CW);
+    });
+
+    document.getElementById('startBtn').addEventListener('click', start);
+    document.getElementById('restartBtn').addEventListener('click', start);
+    buildLanes();
+    resetFrog();
+    draw();
+  </script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Connect 4</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #111418;
+      color: #f4f5f7;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    .hud {
+      width: min(440px, 92vw);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .btn {
+      background: #f97316;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .board {
+      width: min(440px, 92vw);
+      background: #1e3a8a;
+      border-radius: 12px;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      border: 1px solid #3b82f6;
+    }
+    .slot {
+      aspect-ratio: 1;
+      border-radius: 50%;
+      border: none;
+      background: #111418;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .slot:hover:not(:disabled) { transform: scale(1.06); }
+    .slot.p1 { background: #ef4444; }
+    .slot.p2 { background: #facc15; }
+    .slot.win { box-shadow: 0 0 0 3px #ffffff; }
+    .status { margin-top: 12px; font-size: 14px; font-weight: 600; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span id="scoreText">You (Red) vs CPU (Yellow)</span>
+    <button class="btn" id="resetBtn" type="button">New Match</button>
+  </div>
+  <div class="board" id="board"></div>
+  <div class="status" id="status">Your turn — click any column</div>
+  <script>
+    const ROWS = 6, COLS = 7;
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+    let grid, turn, ended, winCells = [];
+
+    function init() {
+      grid = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+      turn = 1;
+      ended = false;
+      winCells = [];
+      statusEl.textContent = 'Your turn — click any column';
+      render();
+    }
+
+    function dropRow(col) {
+      for (let r = ROWS - 1; r >= 0; r--) if (grid[r][col] === 0) return r;
+      return -1;
+    }
+
+    function findWin(player) {
+      const dirs = [[0,1],[1,0],[1,1],[1,-1]];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (grid[r][c] !== player) continue;
+          for (const [dr, dc] of dirs) {
+            const line = [[r, c]];
+            for (let k = 1; k < 4; k++) {
+              const nr = r + dr * k, nc = c + dc * k;
+              if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && grid[nr][nc] === player) line.push([nr, nc]);
+            }
+            if (line.length === 4) return line;
+          }
+        }
+      }
+      return null;
+    }
+
+    function cpuMove() {
+      if (ended) return;
+      const valid = [];
+      for (let c = 0; c < COLS; c++) if (dropRow(c) !== -1) valid.push(c);
+      if (!valid.length) return;
+
+      for (const p of [2, 1]) {
+        for (const c of valid) {
+          const r = dropRow(c);
+          grid[r][c] = p;
+          const w = findWin(p);
+          grid[r][c] = 0;
+          if (w) return playCol(c);
+        }
+      }
+      const pref = valid.includes(3) ? 3 : valid[Math.floor(Math.random() * valid.length)];
+      playCol(pref);
+    }
+
+    function playCol(col) {
+      if (ended) return;
+      const r = dropRow(col);
+      if (r === -1) return;
+      grid[r][col] = turn;
+      const win = findWin(turn);
+      if (win) {
+        ended = true;
+        winCells = win.map(([wr, wc]) => `${wr}-${wc}`);
+        statusEl.textContent = turn === 1 ? 'You win!' : 'CPU wins!';
+        render();
+        return;
+      }
+      if (grid[0].every(v => v !== 0)) {
+        ended = true;
+        statusEl.textContent = 'Draw game!';
+        render();
+        return;
+      }
+      turn = turn === 1 ? 2 : 1;
+      statusEl.textContent = turn === 1 ? 'Your turn — click any column' : 'CPU thinking...';
+      render();
+      if (turn === 2) setTimeout(cpuMove, 360);
+    }
+
+    function render() {
+      boardEl.innerHTML = '';
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const v = grid[r][c];
+          const isWin = winCells.includes(`${r}-${c}`);
+          btn.className = 'slot' + (v === 1 ? ' p1' : v === 2 ? ' p2' : '') + (isWin ? ' win' : '');
+          btn.disabled = ended || turn === 2 || dropRow(c) === -1;
+          btn.setAttribute('aria-label', `Row ${r + 1} Column ${c + 1}`);
+          btn.addEventListener('click', () => playCol(c));
+          boardEl.appendChild(btn);
+        }
+      }
+    }
+
+    document.getElementById('resetBtn').addEventListener('click', init);
+    init();
+  </script>
+</body>
+</html>
